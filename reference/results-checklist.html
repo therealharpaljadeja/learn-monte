@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Before you trust a PnL — Learn monte</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/glossary-data.js"></script>
+<script src="../assets/course.js"></script>
+</head>
+<body class="reference">
+<header class="course"><a href="../index.html">← Learn monte</a><span>Reference · Results</span><a href="glossary.html">Glossary</a></header>
+<h1>Before you trust a PnL</h1>
+<p class="subtitle">Check these in order on any monte simulation. From <a href="../lessons/0005-reading-results.html">lesson 5</a>. Sources: <a href="https://www.monte.trade/core-workflow/post-trade-analysis">Post-Trade Analysis</a>, <a href="https://www.monte.trade/core-workflow/signal-research-best-practices">Signal research best practices</a>.</p>
+
+<div class="box goal core">
+  <p><b>PnL = closed cash + position × mark.</b> <code>closed_usd</code> is banked. Position × <span class="term" data-term="mark">mark</span> moves with every price change.</p>
+</div>
+
+<ol class="stepper">
+  <li><b>Is the data real?</b><span class="why">Synthetic fixtures can't judge a strategy.</span>
+    <p>Real recorded data, over multiple days. The bundled CEX and perp <span class="term" data-term="fixture">fixtures</span> are for learning the workflow only.</p></li>
+  <li><b>What's the ending position?</b><span class="why">End Pos before PnL.</span>
+    <p>Compare position × mark with the total PnL. If it's many times bigger, the result is a bet on price direction.</p>
+    <span class="tool"><code>summary.json</code><span class="out">closed_usd · ending_position · ending_mark_price</span></span></li>
+  <li><b>What's the break-even price move?</b><span class="why">How fragile is the number?</span>
+    <p>−closed_usd ÷ (position × mark) − 1. Quickstart fitted run: −0.75%.</p></li>
+  <li><b>Maker or taker?</b><span class="why">A Quoter should mostly be maker.</span>
+    <p>Large Aggr Vol from a Quoter means quotes crossed (e.g. no <code>post_only</code> plus latency) and paid taker fees.</p></li>
+  <li><b>Fill edge</b><span class="why">Grades execution.</span>
+    <p>Fill price vs your own fair value at fill time. Positive = you got the price you intended. Says nothing about whether the fair value was right.</p>
+    <span class="tool"><code>fills.csv</code><span class="out">fill_edge_bps · fair_value · position_instr_after_fill</span></span></li>
+  <li><b>Markouts</b><span class="why">Grades the model.</span>
+    <p>Fill price vs the market price N seconds later, measured against Microprice. Negative = <span class="term">adverse selection</span>.</p></li>
+</ol>
+</body>
+</html>

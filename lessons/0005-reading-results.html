@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>5 · Reading results properly — Learn monte</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/glossary-data.js"></script>
+<script src="../assets/course.js"></script>
+<script src="../assets/quiz.js"></script>
+<script src="../assets/terminal.js"></script>
+<script src="../assets/sample-quickstart-run.js"></script>
+<script src="../assets/fills-analyzer.js"></script>
+</head>
+<body data-lesson="0005">
+<header class="course"><a href="../index.html">← Learn monte</a><span>Lesson 5 · ~15 min</span><a href="../reference/results-checklist.html">Results checklist</a></header>
+
+<h1>Reading results properly</h1>
+<p class="subtitle">A positive PnL doesn't tell you a strategy works. Here's how to tell what actually made the money.</p>
+
+<div class="box goal">
+  <p>By the end you'll be able to split any monte PnL into its two parts, say which part drove the result, and tell apart the two ways of grading fills. You'll practise on the run you made in lesson 4.</p>
+</div>
+
+<div class="quiz" data-title="Warm-up from lessons 3–4">
+  <div class="q" data-explain="At iterations_max the entry side (the one that would grow the position) stops quoting. The exit side keeps quoting so the position can shrink.">
+    <p class="prompt">A Quoter hits <code>iterations_max</code>. What happens?</p>
+    <button class="opt">Both sides stop quoting at once</button>
+    <button class="opt" data-correct>Only the entry side stops quoting</button>
+    <button class="opt">Both sides widen by double edge</button>
+  </div>
+  <div class="q" data-explain="The quickstart's Quoter isn't post_only. With 400 ms latency, a quote can arrive after the market moved through it and trade immediately as a taker.">
+    <p class="prompt">Why is the quickstart's Aggr Vol not zero?</p>
+    <button class="opt">The fit added an Aggressor Actor</button>
+    <button class="opt">Fees are counted as taker volume</button>
+    <button class="opt" data-correct>Late quotes crossed and traded instantly</button>
+  </div>
+</div>
+
+<h2>1. PnL has two parts</h2>
+<p>At the end of a simulation, monte values everything the strategy did as one number, <span class="term">PnL</span>. It is the sum of two very different things:<sup class="cite"><a href="https://www.monte.trade/core-workflow/build-a-strategy" data-src="monte docs · Build A Strategy · Outputs" data-quote="closed_usd (realized cash flow in quote currency from fills, excluding unrealized open-position value)">[Build A Strategy]</a></sup></p>
+<ol class="stepper">
+  <li><b>Closed cash</b><p>Dollars in from every sell, minus dollars out for every buy, minus fees. monte calls it <code>closed_usd</code> in <code>summary.json</code>. It's already banked.</p></li>
+  <li><b>Open position × mark</b><p>Whatever MON the strategy still holds at the end, valued at the final <span class="term" data-term="mark">mark price</span>. It isn't banked: it changes with every tick of the price.</p></li>
+</ol>
+<p>A market maker wants most of its PnL in the first part, earned a little at a time from the <span class="term">spread</span>. If most of it sits in the second part, the strategy made a bet on direction, whether or not it meant to.</p>
+
+<div class="box core">
+  <p><b>PnL = closed cash + position × mark.</b> Before you believe a PnL, look at the ending position and ask how big the second part is compared with the total.</p>
+</div>
+
+<h2>2. Take your run apart</h2>
+<p>The widget below has the real <span class="term">fills.csv</span> and <code>summary.json</code> from the quickstart you ran in lesson 4. The output is identical on every machine, so these numbers match yours.</p>
+
+<div class="widget fills-analyzer" data-run="fitted_nnls"></div>
+
+<p><b>Try this, in order:</b></p>
+<ol class="stepper">
+  <li><b>Read the chart for <code>fitted_nnls</code></b><p>The position mostly climbs: the strategy kept buying. The PnL line rises with the price because it's mostly valuing MON the strategy holds.</p></li>
+  <li><b>Drag the price slider left</b><p>Find the move that wipes out the +$6.46. It's smaller than 1%. Not a single fill changed.</p></li>
+  <li><b>Switch to <code>baseline_midpoint</code></b><p>This one ended <em>short</em>, so its closed cash is positive and its open position is a debt. Drag the slider left again and watch the sign flip the other way.</p></li>
+</ol>
+
+<div class="widget numeric" data-answer="2.31" data-tolerance="0.05"
+     data-explain="Closed cash $355.84 + (−43,417.2 MON × $0.008225 × 0.99) = $355.84 − $353.53 = $2.31. A 1% drop turns baseline's −$1.26 loss into a profit, because it was short."
+     data-hint="Use PnL = closed cash + position × mark. The new mark is $0.008225 × 0.99. The position is negative because baseline is short.">
+  <h4>Your turn</h4>
+  <p><code>baseline_midpoint</code> ended with closed cash <b>+$355.84</b> and a position of <b>−43,417.2 MON</b>. The final mark was <b>$0.008225</b>. If MON had ended <b>1% lower</b>, what would its PnL be, in dollars?</p>
+  <input type="number" step="any" placeholder="$"> <button>Check</button>
+</div>
+
+<h2>3. Two ways to grade a fill</h2>
+<p>Every row of <code>fills.csv</code> records what the strategy knew at the moment it filled, including its own <span class="term">fair value</span>.<sup class="cite"><a href="https://www.monte.trade/core-workflow/post-trade-analysis" data-src="monte docs · Post-Trade Analysis" data-quote="Edge is measured against what the Strategy knew, not hindsight.">[Post-Trade Analysis]</a></sup> That allows two different grades, and monte's docs warn not to confuse them:</p>
+<ol class="stepper">
+  <li><b>Fill edge: did I get the price I wanted?</b><p>How much better the fill price was than your fair value at that moment, in bps. The widget shows <code>fitted_nnls</code> averaging about +3.8 bps per fill. It "checks whether you got the price your Actor intended; it cannot tell you whether your model was right."<sup class="cite"><a href="https://www.monte.trade/core-workflow/post-trade-analysis" data-src="monte docs · Post-Trade Analysis · Fill Edge vs. Markouts" data-quote="It checks whether you got the price your Actor intended; it cannot tell you whether your model was right.">[Post-Trade Analysis]</a></sup></p></li>
+  <li><b>Markout: was my fair value right?</b><p>Compare the fill price with the real market price a few seconds <em>later</em>. If you keep buying just before the price falls, you're being picked off (<span class="term">adverse selection</span>), however good your fill edge looks. monte measures markouts against <span class="term">Microprice</span>.</p></li>
+</ol>
+<p>The quickstart doesn't print markouts. The live dashboard you'll meet later shows them, and you can compute them from recorded data. For now, remember the pairing: <b>fill edge grades execution, markout grades the model.</b></p>
+
+<h2>4. Look at the raw file yourself</h2>
+<p>Everything in the widget came from one file on your machine. This command prints the first 8 fills of your fitted run in readable columns. Copy it as-is; you don't need to understand the Python.</p>
+
+<div class="cmd wrap"><pre>python3 -c 'import csv,tempfile,os; p=os.path.join(tempfile.gettempdir(),"monte_quickstart","sim_fitted","fills.csv"); rows=list(csv.DictReader(open(p))); [print("{:4} {:>7.0f} MON @ {}  fair {:.6f}  edge {:+6.2f} bps  pos {:>7.0f}".format(x["side"],float(x["quantity"]),x["price"],float(x["fair_value"]),float(x["fill_edge_bps"]),float(x["position_instr_after_fill"]))) for x in rows[:8]]'
+</pre></div>
+<details class="expect"><summary>Expected output</summary><pre>buy      125 MON @ 0.008111  fair 0.008115  edge  +5.41 bps  pos     125
+buy      443 MON @ 0.008117  fair 0.008127  edge +12.05 bps  pos     568
+buy     1745 MON @ 0.00813  fair 0.008133  edge  +3.76 bps  pos    2313
+buy    10000 MON @ 0.008116  fair 0.008119  edge  +3.62 bps  pos   12313
+sell    1277 MON @ 0.008114  fair 0.008107  edge  +9.14 bps  pos   11036
+buy    10000 MON @ 0.008122  fair 0.008127  edge  +6.52 bps  pos   21036
+buy    10000 MON @ 0.00812  fair 0.008127  edge  +8.62 bps  pos   31036
+buy       51 MON @ 0.008147  fair 0.008144  edge  -3.73 bps  pos   31087
+</pre></details>
+<label class="did"><input type="checkbox" data-key="fills"> Seven of the first eight fills are buys, and the position climbs to 31,087 MON within minutes.</label>
+<p>Read row 1: the strategy bought 125 MON at $0.008111 while its fair value said $0.008115, so it paid less than it thought MON was worth: +5.41 bps of fill edge. Nearly every row looks good on its own. Read down the <code>pos</code> column and you see the story the widget showed: the strategy kept buying. The file is also a normal CSV, so you can open it in any spreadsheet app; it lives in the <code>monte_quickstart/sim_fitted</code> folder the quickstart printed. <span class="sidenote" data-label="Why not 10,000?">The Quoter offers 10,000 MON, but the trader on the other side may take only part of it. A 125 MON fill is a partial fill.</span></p>
+
+<div class="box core">
+  <p><b>Good fills can still add up to a bet.</b> Each buy here had positive fill edge, yet together they built a 105k MON long position that drove the whole result. Read the position before the PnL, then the fills, then (once you have real data) the markouts.</p>
+</div>
+
+<div class="quiz" data-title="Check your understanding">
+  <div class="q" data-explain="Closed cash is banked; the position still held is valued at the final mark. monte's summary.json gives you both: closed_usd and the ending position.">
+    <p class="prompt">In monte, a run's PnL equals…</p>
+    <button class="opt">average fill edge times total volume</button>
+    <button class="opt" data-correct>closed cash plus position times mark</button>
+    <button class="opt">closed cash minus all fees paid</button>
+  </div>
+  <div class="q" data-explain="Fill edge compares the fill price to the strategy's own fair value at that moment. Whether that fair value was right is what markouts test.">
+    <p class="prompt">A fill shows +6 bps of fill edge. That means…</p>
+    <button class="opt" data-correct>it beat the strategy's own fair value</button>
+    <button class="opt">the market later moved in its favour</button>
+    <button class="opt">the strategy's fair value was proven right</button>
+  </div>
+  <div class="q" data-explain="With 50,000 MON short, the open part is worth about ±$400 at these prices, so a +$3 PnL depends almost entirely on where the price ended. Check the position before anything else.">
+    <p class="prompt">A run shows +$3 PnL and ends short 50,000 MON. First check?</p>
+    <button class="opt">The number of cancels it sent</button>
+    <button class="opt">The R² of the fitted valuation</button>
+    <button class="opt" data-correct>How much PnL is the position</button>
+  </div>
+  <div class="q" data-explain="A markout compares your fill price with the market price N seconds after the fill. It reveals adverse selection that fill edge can't see.">
+    <p class="prompt">A markout compares a fill price with…</p>
+    <button class="opt">your fair value at fill time</button>
+    <button class="opt" data-correct>the market price some seconds later</button>
+    <button class="opt">the best bid at fill time</button>
+  </div>
+</div>
+
+<div class="box devrel">
+  <p>Explain it forward: when someone shares a simulated PnL, the most useful reply is "what was the ending position?" Try the widget's slider live in a talk or stream. Watching +$6.46 flip negative on a 0.75% move makes the point better than any slide.</p>
+</div>
+
+<div class="box source">
+  <p>Read <a href="https://www.monte.trade/core-workflow/post-trade-analysis" target="_blank" rel="noopener">Post-Trade Analysis</a> (10 min): the "Which file answers which question?" table and the "Fill Edge vs. Markouts" section. Skip the latency timestamps; they matter only for live trading.</p>
+</div>
+
+<div class="box ask">
+  <p>Ask your AI assistant: "Here is a row from monte's fills.csv: [paste a row]. Explain every column in plain English." Or: "Why might a market maker with positive fill edge still lose money?"</p>
+</div>
+
+<footer class="nav">
+  <a href="0004-run-the-quickstart.html">← Lesson 4</a>
+  <button class="complete-btn">Mark lesson complete</button>
+  <span class="soon">Next: comparing fair values (coming soon)</span>
+</footer>
+</body>
+</html>

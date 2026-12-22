@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4 · Install monte &amp; run the quickstart — Learn monte</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/glossary-data.js"></script>
+<script src="../assets/course.js"></script>
+<script src="../assets/quiz.js"></script>
+<script src="../assets/terminal.js"></script>
+</head>
+<body data-lesson="0004">
+<header class="course"><a href="../index.html">← Learn monte</a><span>Lesson 4 · ~20 min</span><a href="../reference/monte-pipeline.html">Pipeline cheat sheet</a></header>
+
+<h1>Install monte &amp; run the quickstart</h1>
+<p class="subtitle">The whole pipeline from lessons 1–3, running on your own machine.</p>
+
+<div class="box goal">
+  <p>By the end you'll have monte installed and will have run a full record → signals → fit → simulate loop on bundled data. You'll read its results table, change one parameter, and predict what happens. You don't need to read or write any code.</p>
+</div>
+
+<div class="quiz" data-title="Warm-up from lessons 2–3">
+  <div class="q" data-explain="Short means you owe MON. The bid is the exit side (buying shrinks the short), so it tightens.">
+    <p class="prompt">You're short. Which side does skew tighten?</p>
+    <button class="opt" data-correct>The bid, to buy back</button>
+    <button class="opt">The ask, to sell more</button>
+    <button class="opt">Neither, both sides widen equally</button>
+  </div>
+  <div class="q" data-explain="Validity propagates: one invalid input makes the whole LinearCombination invalid, and the Actor stops quoting.">
+    <p class="prompt">A LinearCombination with one invalid input outputs…</p>
+    <button class="opt">the average of valid inputs</button>
+    <button class="opt">zero until the input returns</button>
+    <button class="opt" data-correct>an invalid value: no orders</button>
+  </div>
+</div>
+
+<h2>1. What you're about to run</h2>
+<p>One script, <code>examples/local_quickstart.py</code>, runs four of the five <a href="../reference/monte-pipeline.html">pipeline</a> steps on 30 minutes of <span class="term" data-term="fixture">bundled market data</span>. It needs no API keys, no server and no extra Python packages.<sup class="cite"><a href="https://www.monte.trade/quickstart" data-src="monte docs · Quickstart" data-quote="Run the entire research-to-simulation loop locally on bundled multi-venue Avro fixtures — no cloud server, Postgres database, API keys, or third-party Python packages required.">[Quickstart]</a></sup> It splits the 30 minutes in half: it learns on the first 15 and tests on the second 15, which it has never seen.</p>
+<ol class="stepper">
+  <li><b>Record</b><span class="why">Already done for you.</span>
+    <p>The repo ships recorded order books for Kuru, Coinbase, Binance and Bybit.</p></li>
+  <li class="engine"><b>Signals</b><span class="why">Printed as <code>[1/3] Sampling</code>.</span>
+    <p>Computes Midpoints and PriceForSize values on every venue (lesson 2), each time a trade prints.</p></li>
+  <li><b>Fit</b><span class="why">Printed as <code>[2/3] Fitting</code>.</span>
+    <p>Finds the LinearCombination weights that best predict Kuru's price 2 seconds ahead.</p></li>
+  <li class="engine"><b>Simulate</b><span class="why">Printed as <code>[3/3] Simulating</code>.</span>
+    <p>Runs two Quoters (lesson 3) on the second, unseen 15 minutes. One centres on Kuru's own midpoint, the other on the fitted fair value.</p></li>
+</ol>
+
+<h2>2. Check your tools</h2>
+<p>You need three things: <b>git</b>, <b>Python 3.10 or newer</b>, and <b>rustup</b> (Rust's installer). Paste this into a terminal:</p>
+<div class="cmd"><pre>git --version
+python3 --version
+rustup --version</pre></div>
+<details class="expect"><summary>Expected output (versions may differ)</summary><pre>git version 2.x
+Python 3.10.4
+rustup 1.28.2 (e4f3ad6f8 2025-04-28)</pre></details>
+
+<ul>
+  <li><b>No rustup?</b> Install it from <a href="https://rustup.rs" target="_blank" rel="noopener">rustup.rs</a>, which is one command. Then open a new terminal window.</li>
+  <li><b>Already had Rust?</b> Run <code>rustup update</code> once. monte needs Rust 1.95, and a current rustup will fetch it automatically in the next step.<sup class="cite"><a href="https://www.monte.trade/quickstart" data-src="monte docs · Quickstart" data-quote="Rust 1.95+ (pinned in rust-toolchain.toml)">[prereqs]</a></sup>
+    <span class="sidenote" data-label="Why automatic?">The repo contains a file called <code>rust-toolchain.toml</code> that pins the version. The first time any Rust command runs inside the folder, rustup sees it and downloads that exact version. We tested this: a Mac with Rust 1.89 picked up 1.95 with no extra steps.</span></li>
+  <li><b>Python older than 3.10?</b> Upgrade it first. Ask your AI assistant how to do it on your OS.</li>
+</ul>
+<p style="font-family:var(--font-sans);font-size:.8rem;color:var(--muted)">Tested on macOS (Apple Silicon). Linux should behave the same. Windows hasn't been tested yet.</p>
+
+<h2>3. Clone and run</h2>
+<p>This downloads monte (about 80 MB) and runs the quickstart:</p>
+<div class="cmd"><pre>git clone https://github.com/monad-xyz/monte.git
+cd monte
+python3 examples/local_quickstart.py</pre></div>
+<p>The <b>first run takes a couple of minutes</b>: it downloads Rust 1.95 if needed, then compiles monte's engine. It looked stuck on <code>[1/3] Sampling…</code> for about 2 minutes on our Mac, and that's normal. Later runs take about 3 seconds.<sup class="cite"><a href="https://www.monte.trade/quickstart" data-src="monte docs · Quickstart" data-quote="The first run compiles the Rust signal_sampling and strategy_simulation binaries (~1–2 minutes). Subsequent runs finish in a few seconds">[Quickstart]</a></sup>
+<span class="sidenote" data-label="Disk space">The compiled engine takes about 2.4 GB in a <code>target/</code> folder inside <code>monte/</code>. Delete that folder any time to reclaim the space; the next run just recompiles.</span></p>
+
+<details class="expect" open><summary>Expected output</summary><pre>Output directory: &lt;your temp folder&gt;/monte_quickstart
+Market data root: &lt;…&gt;/monte/tests/fixtures/market_data
+
+[1/3] Sampling 15 minutes of multi-venue training data (Rust signal_sampling)...
+      Sampled to train_samples.csv in 113.29s
+
+[2/3] Fitting zero-intercept NNLS valuation (2s KURU2.MONUSDC lookahead)...
+      Training rows : 2,412
+      In-sample R^2 : 0.4555  (RMSE: 6.29 bps)
+      Learned weights:
+        coinbase_midpoint         0.8462
+        bybit_spot_midpoint       0.0795
+        bybit_spot_pfs_25k        0.0626
+      Saved valuation JSON to &lt;…&gt;/monte_quickstart/valuation.json
+
+[3/3] Simulating out-of-sample 15-minute test window on KURU2.MONUSDC...
+      Completed 2 strategy simulations in 7.07s
+
+=== Out-of-Sample Simulation Results (KURU2.MONUSDC, 15 min) ===
+Strategy                PnL ($)   Fills     Pass Vol   Aggr Vol    End Pos   Submits   Cancels
+----------------------------------------------------------------------------------------------
+baseline_midpoint         -1.26      27       78,107     62,180    -43,417      2490      2483
+fitted_nnls                6.46      36       43,353    142,554    104,909      2359      2344</pre></details>
+
+<label class="did"><input type="checkbox" data-key="ran"> My table shows <code>baseline_midpoint -1.26</code> and <code>fitted_nnls 6.46</code>. The data and engine are deterministic, so your numbers should match exactly.</label>
+
+<div class="box ask">
+  <p><b>Got an error instead?</b> Paste the last 20 lines into your AI assistant along with "I'm running monte's local_quickstart.py". monte's <a href="https://github.com/monad-xyz/monte" target="_blank" rel="noopener">repo</a> ships instructions for AI agents (<code>AGENTS.md</code>), so an agent working inside the <code>monte/</code> folder can usually fix setup issues itself.</p>
+</div>
+
+<h2>4. Read what came out</h2>
+<p><b>The fit (step 2/3).</b> The learned weights put <b>0.85 on Coinbase's midpoint</b>. In plain terms: "to guess where Kuru will be in 2 seconds, look mostly at Coinbase." That's lesson 2's cross-venue idea, found automatically from data. <span class="term" data-term="r-squared">R²</span> of 0.4555 means the fit explains about 46% of Kuru's 2-second moves, measured on the data it learned from.</p>
+
+<p><b>The simulation (step 3/3).</b> Both rows use the same Quoter. The only difference is the fair value it centres on:</p>
+<div class="table-wrap"><table class="results">
+  <tr><th>Column</th><th>baseline</th><th>fitted</th><th>What it means</th></tr>
+  <tr class="hl"><td>PnL ($)</td><td>−1.26</td><td>6.46</td><td style="white-space:normal">Profit in USDC over the 15 unseen minutes, counting what you still hold at its final price</td></tr>
+  <tr><td>Fills</td><td>27</td><td>36</td><td style="white-space:normal">How many times orders traded</td></tr>
+  <tr><td>Pass Vol</td><td>78,107</td><td>43,353</td><td style="white-space:normal">MON traded as a <span class="term">maker</span> (resting orders that got hit)</td></tr>
+  <tr><td>Aggr Vol</td><td>62,180</td><td>142,554</td><td style="white-space:normal">MON traded as a <span class="term">taker</span></td></tr>
+  <tr class="hl"><td>End Pos</td><td>−43,417</td><td>104,909</td><td style="white-space:normal">MON held at the end: + is long, − is short</td></tr>
+  <tr><td>Submits / Cancels</td><td>2490 / 2483</td><td>2359 / 2344</td><td style="white-space:normal">Order placements and cancellations sent</td></tr>
+</table></div>
+<p>The docs' explanation of the gap is the story from lesson 1. A midpoint-only quote goes stale when Coinbase and Binance move first, and gets picked off. The fitted fair value reprices in time.<sup class="cite"><a href="https://www.monte.trade/quickstart" data-src="monte docs · Quickstart" data-quote="When broader market prices shift, a local-midpoint quote stays stale and gets picked off (adverse selection). The fitted valuation combines multi-venue order-book signals to predict where KURU2.MONUSDC is heading 2 seconds ahead, repricing quotes before they get hit.">[Quickstart]</a></sup></p>
+
+<div class="box core">
+  <p><b>Look at End Pos before you trust PnL.</b> The fitted Quoter ended <b>long ~105,000 MON</b> while MON's price rose during the window. Its summary file shows closed trades at <b>−$856</b>, offset by <b>+$863</b> of MON still held. Almost all of the $6.46 came from <em>holding</em> MON while it rose, not from earning the spread. Lesson 5 teaches you to pull that apart properly.</p>
+</div>
+
+<p><b>Why is Aggr Vol not zero?</b> The Quoter only posts <em>passive</em> orders. But the simulator applies a 400 ms delay before an order reaches the exchange, matching Monad's block cadence.<sup class="cite"><a href="https://www.monte.trade/quickstart" data-src="monte docs · Quickstart" data-quote="realistic 400 ms order latency (matching Monad's on-chain block cadence)">[Quickstart]</a></sup> If the price moves across the order during that delay, the order trades immediately when it lands, which counts as taker volume.<sup class="cite"><a href="https://www.monte.trade/concepts/execution-and-simulator-semantics" data-src="monte docs · Execution &amp; simulator semantics" data-quote="A crossing order matches real resting liquidity immediately at visibility time.">[simulator]</a></sup> This quickstart's Quoter doesn't set <code>post_only</code> (a flag that rejects such orders instead), so it happens a lot.
+<span class="sidenote" data-label="Fixed by a learner">The Quickstart docs used to say <code>Aggr Vol</code> is "0 here because Quoter only posts passive orders". It was spotted while this course was being written and fixed upstream in <a href="https://github.com/monad-xyz/monte/pull/945" target="_blank" rel="noopener">PR #945</a>. If something you see doesn't match the docs, that's a contribution waiting to happen.</span></p>
+
+<h2>5. Change one number</h2>
+<p>Now the experiment. Open <code>examples/local_quickstart.py</code> in any text editor, find <code>baseline_edge_bps=3.0,</code> (about line 274), and change it to <code>10.0</code>. That's lesson 3's edge knob: quotes now sit 10 bps from fair value instead of 3.</p>
+
+<div class="quiz" data-title="Predict before you run">
+  <div class="q" data-explain="Wider quotes sit further from where trades happen, so fewer get hit. Fewer fills also usually means less total profit, even though each one earns more.">
+    <p class="prompt">For <code>fitted_nnls</code>, what happens to Fills when edge goes from 3 to 10 bps?</p>
+    <button class="opt">Fills go up</button>
+    <button class="opt" data-correct>Fills go down</button>
+    <button class="opt">Fills stay put</button>
+  </div>
+</div>
+
+<div class="cmd"><pre># after saving the file:
+python3 examples/local_quickstart.py</pre></div>
+<details class="expect"><summary>Expected results table</summary><pre>Strategy                PnL ($)   Fills     Pass Vol   Aggr Vol    End Pos   Submits   Cancels
+----------------------------------------------------------------------------------------------
+baseline_midpoint         -0.51       9       25,954          0      5,641      2490      2488
+fitted_nnls                1.45      13       15,757     31,277     46,722      2990      2985</pre></details>
+<label class="did"><input type="checkbox" data-key="tweak"> Fitted fills dropped from 36 to 13, and PnL from 6.46 to 1.45.</label>
+
+<p>Wider edge meant fewer fills, a smaller position, and less PnL. Put the value back to <code>3.0</code> when you're done (or run <code>git checkout examples/local_quickstart.py</code>).</p>
+
+<div class="box core">
+  <p><b>Don't draw trading conclusions from this data.</b> monte's own research guide says the bundled CEX and perp data is synthetic: use it "never to evaluate predictive power, tune parameters, or select features."<sup class="cite"><a href="https://www.monte.trade/core-workflow/signal-research-best-practices" data-src="monte docs · Signal research best practices" data-quote="The CEX and perp DEX segments under tests/fixtures/market_data/ are synthetic test data built for deterministic CI. Use them to verify signs, callbacks, and edge cases, never to evaluate predictive power, tune parameters, or select features.">[best practices]</a></sup> The quickstart teaches the <em>workflow</em>. Real research uses real recorded data over multiple days, and a later lesson shows you how to record it.</p>
+</div>
+
+<div class="quiz" data-title="Check your understanding">
+  <div class="q" data-explain="Sampling makes the CSV of Signal values, Fitting turns it into weights saved as valuation.json, and Simulating uses that file.">
+    <p class="prompt">Which quickstart step writes <code>valuation.json</code>?</p>
+    <button class="opt">[1/3] Sampling</button>
+    <button class="opt" data-correct>[2/3] Fitting</button>
+    <button class="opt">[3/3] Simulating</button>
+  </div>
+  <div class="q" data-explain="Wider quotes get hit less often. Fills fell from 36 to 13 and PnL from 6.46 to 1.45.">
+    <p class="prompt">Raising <code>baseline_edge_bps</code> from 3 to 10…</p>
+    <button class="opt" data-correct>cut fills and total profit</button>
+    <button class="opt">doubled fills and total profit</button>
+    <button class="opt">changed nothing in the results</button>
+  </div>
+  <div class="q" data-explain="The workflow is real, but the CEX and perp fixture data is synthetic, so the numbers can't tell you whether the strategy works.">
+    <p class="prompt">Why can't the quickstart's +$6.46 prove the strategy works?</p>
+    <button class="opt">The simulation ignores all the order latency</button>
+    <button class="opt">The PnL figure is shown in MON</button>
+    <button class="opt" data-correct>Its exchange data is synthetic test data</button>
+  </div>
+  <div class="q" data-explain="Closed trades lost $856; the 104,909 MON still held was worth $863 at the end. The PnL came from holding inventory while the price rose.">
+    <p class="prompt">The fitted run ended long 104,909 MON. Most of its $6.46 came from…</p>
+    <button class="opt" data-correct>its position gaining as price rose</button>
+    <button class="opt">the spread it earned on fills</button>
+    <button class="opt">fee rebates paid by the venue</button>
+  </div>
+</div>
+
+<div class="box devrel">
+  <p>Explain it forward: post your results table (or a screenshot) with one sentence on what changed when you widened the edge. If you're a DevRel or educator, the "End Pos before PnL" point is the most useful thing to pass on, because it's the mistake beginners make most.</p>
+</div>
+
+<div class="box source">
+  <p>Read the <a href="https://www.monte.trade/quickstart" target="_blank" rel="noopener">Quickstart page</a> top to bottom (10 min). Section 2's code walkthrough now maps onto things you've seen: Midpoint and PriceForSize, sampling, the fit, and a Quoter. Skim the code; you don't need to understand it yet.</p>
+</div>
+
+<div class="box ask">
+  <p>Ask your AI assistant: "In monte's quickstart, what does 'zero-intercept NNLS' mean, in one paragraph with no maths?" Or open the <code>monte/</code> folder in an AI coding agent and ask it to explain <code>examples/local_quickstart.py</code> section by section.</p>
+</div>
+
+<footer class="nav">
+  <a href="0003-how-a-quoter-behaves.html">← Lesson 3</a>
+  <button class="complete-btn">Mark lesson complete</button>
+  <a href="0005-reading-results.html">Next: reading results properly →</a>
+</footer>
+</body>
+</html>

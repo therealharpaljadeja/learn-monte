@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3 · How a Quoter behaves — Learn monte</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/glossary-data.js"></script>
+<script src="../assets/course.js"></script>
+<script src="../assets/quiz.js"></script>
+<script src="../assets/quoter-sim.js"></script>
+</head>
+<body data-lesson="0003">
+<header class="course"><a href="../index.html">← Learn monte</a><span>Lesson 3 · ~15 min</span><a href="../reference/monte-pipeline.html">Pipeline cheat sheet</a></header>
+
+<h1>How a Quoter behaves</h1>
+<p class="subtitle">Edge, inventory and skew: the four knobs you'll turn in every monte strategy.</p>
+
+<div class="box goal">
+  <p>By the end you can predict how monte's Quoter moves its prices after a fill, and say what <code>baseline_edge_bps</code>, <code>prop_skew_entry</code>, <code>prop_skew_exit</code> and <code>iterations_max</code> each do. These are the exact parameters you'll edit when you run your first simulation.</p>
+</div>
+
+<div class="quiz" data-title="Warm-up from lessons 1–2">
+  <div class="q" data-explain="Validity propagates downstream. With an invalid fair value, the Actor places no orders.">
+    <p class="prompt">The fair value Signal is invalid. What does the bot do?</p>
+    <button class="opt" data-correct>Places no orders at all</button>
+    <button class="opt">Quotes at the midpoint instead</button>
+    <button class="opt">Widens both quotes a lot</button>
+  </div>
+  <div class="q" data-explain="Edge is your margin from fair value on each side: bid below it, ask above it.">
+    <p class="prompt">Fair value $2.000, edge 10 bps. Where's your bid?</p>
+    <button class="opt">$1.990</button>
+    <button class="opt">$2.002</button>
+    <button class="opt" data-correct>$1.998</button>
+  </div>
+</div>
+
+<h2>1. From fair value to orders: the Actor</h2>
+<p>Lesson 2 built a fair value. Something still has to turn that number into actual orders. In monte that's an <span class="term">Actor</span>. It "turns a fair-value valuation Signal and your current inventory into concrete order requests".<sup class="cite"><a href="https://www.monte.trade/concepts/actors/" data-src="monte docs · Actors" data-quote="An Actor is the decision-making component that turns a fair-value valuation Signal and your current inventory into concrete order requests (submit, cancel, modify).">[Actors]</a></sup> There are two built-in kinds:</p>
+<table>
+  <tr><th></th><th>Quoter</th><th>Aggressor</th></tr>
+  <tr><td>Role</td><td><span class="term">Maker</span>: rests a bid and an ask, waits to be filled</td><td><span class="term">Taker</span>: trades instantly when the book is mispriced</td></tr>
+  <tr><td>Earns</td><td>The spread</td><td>The gap between book price and fair value</td></tr>
+  <tr><td>Covered</td><td>This lesson</td><td>A later lesson</td></tr>
+</table>
+<p>Everything below is about the <span class="term">Quoter</span>, the market maker from lesson 1, now with real knobs.</p>
+
+<h2>2. Knob 1: edge</h2>
+<p><code>baseline_edge_bps</code> is how far from fair value the Quoter sits when it holds nothing. Here's the docs' own example: fair value $1.0000 and edge 5 bps gives a bid of $0.9995 and an ask of $1.0005.<sup class="cite"><a href="https://www.monte.trade/concepts/actors/" data-src="monte docs · Actors" data-quote="suppose fair value is $1.0000 and baseline_edge_bps is 5 ($0.0005): When flat (0 position): you bid $0.9995 and ask $1.0005.">[Actors]</a></sup> You already know the trade-off from lesson 1's simulator. Wider means safer per fill but fewer fills. Tighter means more fills but more risk of being picked off.</p>
+
+<h2>3. The new problem: inventory</h2>
+<p>Lesson 1 assumed that one person buys from you and another sells to you, so you end flat. Real flow is lumpier. Three sellers in a row hit your bid, and suddenly you hold 3,000 MON you didn't plan to own. That holding is your <span class="term">position</span> (here, <em>long</em>). If MON's price drops now, you lose money on all of it.</p>
+<p>A sensible human would react by thinking "I have too much MON. I'll buy less eagerly and sell more eagerly." That's <span class="term">inventory skew</span>, and the Quoter does it automatically:<sup class="cite"><a href="https://www.monte.trade/concepts/actors/" data-src="monte docs · Actors" data-quote="Position skews edge back toward flat: the side that would grow the position widens, the side that would shrink it tightens.">[Actors]</a></sup></p>
+<ol class="stepper">
+  <li><b>Entry side widens</b><span class="why">The side that would grow your position.</span>
+    <p>When long, the bid moves further below fair value. How far is set by <code>prop_skew_entry</code>.</p></li>
+  <li><b>Exit side tightens</b><span class="why">The side that would shrink your position.</span>
+    <p>When long, the ask moves closer to fair value, which makes selling more likely. How far is set by <code>prop_skew_exit</code>.</p></li>
+  <li><b>Skew grows with size</b><span class="why">Measured in <span class="term">iterations</span>: position ÷ order size.</span>
+    <p>Holding 1 order's worth barely skews. Holding near the limit skews fully.</p></li>
+  <li><b>At the limit, the entry side stops</b><span class="why"><code>iterations_max</code> is a hard cap.</span>
+    <p>Long <code>iterations_max</code> orders' worth? No more bids at all. Only the ask stays.<sup class="cite"><a href="https://www.monte.trade/concepts/actors/" data-src="monte docs · Actors" data-quote="Long iterations_max or more: no bids or buys. A Quoter cancels any existing bid but may still quote the ask, with the full exit skew.">[Actors]</a></sup></p></li>
+</ol>
+<p>As a formula, for each side: <code>side edge = baseline_edge_bps × (1 + skew)</code>. Skew is <code>+prop_skew_entry × p</code> on the entry side and <code>−prop_skew_exit × p</code> on the exit side. <code>p</code> runs from 0 (flat) to 1 (full).<sup class="cite"><a href="https://www.monte.trade/concepts/actors/" data-src="monte docs · Actors" data-quote="bid_edge_bps = baseline_edge_bps * (1 + skew_bid + skew_global_bid)">[formula]</a></sup>
+<span class="sidenote" data-label="Simplified">The real Quoter has one more knob, <code>iterations_widen</code>, for where skew reaches full strength. It can be lower than <code>iterations_max</code>. The simulator sets the two equal, which the docs describe as "skews and stops".</span></p>
+
+<h2>4. Play the market</h2>
+<p>You are the market now. Each button sends one fill at the Quoter's current price. Work through these four missions in order:</p>
+<ol>
+  <li><b>Get long.</b> Click "Someone sells to you" three times. Watch the bid drift away and the ask creep toward fair value.</li>
+  <li><b>Hit the wall.</b> Keep clicking until the bid says <em>stopped</em>. That's <code>iterations_max</code>.</li>
+  <li><b>Unwind.</b> Click "Someone buys from you" until you're flat again. Check PnL: each round trip earned the spread.</li>
+  <li><b>Turn skew off.</b> Reset, set both <code>prop_skew_*</code> sliders to 0, and repeat mission 1. The prices never move. Nothing pulls you back to flat.</li>
+</ol>
+
+<div class="widget quoter-sim" data-fair="1.00000" data-qty="1000" data-tick="0.00001"></div>
+
+<div class="widget numeric" data-answer="3.5" data-tolerance="0.01"
+     data-explain="p = 2 / 4 = 0.5. You're long, so the ask is the exit side: skew = −0.25 × 0.5 = −0.125. Ask edge = 4 × (1 − 0.125) = 3.5 bps. Tighter than 4, so the Quoter leans toward selling."
+     data-hint="First find p = iterations ÷ iterations_max. When long, the ask is the exit side, so its skew is −prop_skew_exit × p.">
+  <h4>Your turn</h4>
+  <p><code>baseline_edge_bps = 4</code> · <code>prop_skew_entry = 0.5</code><br><code>prop_skew_exit = 0.25</code> · <code>iterations_max = 4</code><br>You're <b>long 2 iterations</b>. How many bps from fair value is the <b>ask</b>?</p>
+  <input type="number" step="any" placeholder="bps"> <button>Check</button>
+</div>
+
+<p>One more detail you'll see in configs: <code>prop_maintain</code>. Fair value jitters constantly. If the Quoter cancelled and re-sent its orders on every tiny wiggle, it would lose its place in the queue. So it keeps an order as long as its edge stays inside a band, and only reprices when it drifts out.<sup class="cite"><a href="https://www.monte.trade/concepts/actors/quoter" data-src="monte docs · Quoter" data-quote="A Quoter rests limit orders around fair value and keeps each one while its edge stays inside a band, so small fair-value moves do not churn cancels and submits.">[Quoter]</a></sup></p>
+
+<div class="box core">
+  <p>A Quoter is three ideas stacked up: <strong>edge</strong> (how greedy), <strong>skew</strong> (how hard to lean back to flat), and <strong>iterations_max</strong> (when to stop entirely). Every market-making experiment you'll run in monte comes down to tuning these against a fair value.</p>
+</div>
+
+<div class="quiz" data-title="Check your understanding">
+  <div class="q" data-explain="Long means you hold extra MON. The bid (more buying) is the entry side, so it widens; the ask (selling) is the exit side, so it tightens.">
+    <p class="prompt">You're long. What does skew do to your quotes?</p>
+    <button class="opt">Tightens bid and widens ask</button>
+    <button class="opt">Widens both bid and ask</button>
+    <button class="opt" data-correct>Widens bid and tightens ask</button>
+  </div>
+  <div class="q" data-explain="iterations = |position| / quantity = 6,000 / 2,000 = 3. Equal to iterations_max, so the entry side (bid, since long) stops.">
+    <p class="prompt"><code>quantity = 2,000</code>, <code>iterations_max = 3</code>, position +6,000. The Quoter…</p>
+    <button class="opt" data-correct>stops bidding, keeps its ask</button>
+    <button class="opt">stops asking, keeps its bid</button>
+    <button class="opt">keeps both sides as usual</button>
+  </div>
+  <div class="q" data-explain="Inventory exposes you to price moves. Skew lowers the odds of growing it and raises the odds of shedding it.">
+    <p class="prompt">Why does skew exist at all?</p>
+    <button class="opt">To earn wider spread per fill</button>
+    <button class="opt" data-correct>To steer position back toward flat</button>
+    <button class="opt">To copy prices from other venues</button>
+  </div>
+  <div class="q" data-explain="prop_maintain sets a band around the target edge; inside it, the order stays put and keeps its queue position.">
+    <p class="prompt">Why not reprice on every fair-value tick?</p>
+    <button class="opt">Venues forbid more than one cancel</button>
+    <button class="opt">Fair value only updates every second</button>
+    <button class="opt" data-correct>Churning loses your place in queue</button>
+  </div>
+</div>
+
+<div class="box devrel">
+  <p>Explain it forward: write a 2-sentence description of <code>iterations_max</code> for someone who has never traded. Then ask your AI assistant to find the weakest word in it.</p>
+</div>
+
+<div class="box source">
+  <p>Read the <a href="https://www.monte.trade/concepts/actors/" target="_blank" rel="noopener">Actors concept page</a> up to and including "Limits And Strategy Mode" (5 min). You now know every term in it. The <a href="https://www.monte.trade/concepts/actors/quoter" target="_blank" rel="noopener">Quoter page</a>'s worked example is a good stretch.</p>
+</div>
+
+<div class="box ask">
+  <p>Good follow-ups for your AI assistant: "Why would a market maker ever want to be long on purpose?" or "What's the difference between iterations_widen and iterations_max?"</p>
+</div>
+
+<footer class="nav">
+  <a href="0002-signals-and-fair-value.html">← Lesson 2</a>
+  <button class="complete-btn">Mark lesson complete</button>
+  <a href="0004-run-the-quickstart.html">Next: install monte &amp; run the quickstart →</a>
+</footer>
+</body>
+</html>

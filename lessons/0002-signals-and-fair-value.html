@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2 · How monte sees a market — Learn monte</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/glossary-data.js"></script>
+<script src="../assets/course.js"></script>
+<script src="../assets/quiz.js"></script>
+<script src="../assets/signal-lab.js"></script>
+</head>
+<body data-lesson="0002">
+<header class="course"><a href="../index.html">← Learn monte</a><span>Lesson 2 · ~15 min</span><a href="../reference/monte-pipeline.html">Pipeline cheat sheet</a></header>
+
+<h1>How monte sees a market</h1>
+<p class="subtitle">Signals: turning a wall of order-book numbers into one fair value.</p>
+
+<div class="box goal">
+  <p>By the end you can read three common price Signals off an order book, explain how monte blends venues into a fair value, and say what happens when a Signal goes invalid. Then you'll step through the real Signal Viewer, with no install needed.</p>
+</div>
+
+<div class="quiz" data-title="Warm-up from lesson 1">
+  <div class="q" data-explain="A stale quote is one that hasn't moved after the true price moved. Fast traders buy or sell against it at your loss.">
+    <p class="prompt">A market maker gets "picked off" when…</p>
+    <button class="opt">its quotes are wider than everyone else's</button>
+    <button class="opt" data-correct>its quotes lag behind the true price</button>
+    <button class="opt">its orders are filled on both sides</button>
+  </div>
+  <div class="q" data-explain="Signals come straight after Record: they compress raw market data into numbers that the Fit step then combines.">
+    <p class="prompt">Which pipeline step comes right after Record?</p>
+    <button class="opt">Fit</button>
+    <button class="opt">Live</button>
+    <button class="opt" data-correct>Signals</button>
+  </div>
+</div>
+
+<h2>1. A Signal is one live number</h2>
+<p>Lesson 1 ended with a promise: a better <span class="term">fair value</span> keeps you from being <span class="term" data-term="adverse-selection">picked off</span>. Fair value isn't typed in by hand. monte builds it from <span class="term">Signals</span>.</p>
+<p>A Signal is a number computed from market data, such as "Coinbase's midpoint right now", that recalculates whenever its inputs change. monte's docs describe the whole set as a <span class="term">signal graph</span>: a "reactive DAG (like a spreadsheet)".<sup class="cite"><a href="https://www.monte.trade/concepts/signals" data-src="monte docs · Signals" data-quote="Think of the SignalGraph as a reactive DAG (like a spreadsheet) of streaming computations over market events. Each Signal node consumes market data or other Signals and outputs a (value, is_valid) pair whenever its inputs change.">[Signals]</a></sup> Think of a spreadsheet: change one cell and every formula that uses it updates.</p>
+<p>Every Signal outputs <strong>two</strong> things: a value, and a yes/no flag for whether that value can be trusted (<span class="term">validity</span>). Hold on to that flag; section 4 shows why it matters.</p>
+
+<h2>2. Three ways to read one order book</h2>
+<p>Even a single <span class="term">order book</span> doesn't have one obvious "price". monte ships a library of Signals, and three of them cover most of what you'll see in examples:</p>
+<ul>
+  <li><b><span class="term">Midpoint</span></b>: halfway between <span class="term" data-term="bbo">best bid and best ask</span>. Simple, but it ignores how much is waiting at each price.</li>
+  <li><b><span class="term">Microprice</span></b>: the midpoint, leaned toward whichever side is <em>thinner</em>. A thin side is likely to get eaten next, so the next trade price is more likely to move toward it.<sup class="cite"><a href="https://www.monte.trade/signals/microprice" data-src="monte docs · Microprice" data-quote="When the bid is heavy and the ask is thin—say 1,000 resting at $100.00 bid versus only 10 at $100.01 ask—the thin ask is far more likely to be consumed next, pulling the expected next price up toward $100.01 ($100.0099 instead of the $100.005 midpoint).">[Microprice]</a></sup></li>
+  <li><b><span class="term">PriceForSize</span></b>: "what would it <em>actually</em> cost to trade 5,000 MON here?" It walks down the book level by level and averages. That ignores tiny decoy orders at the top.<sup class="cite"><a href="https://www.monte.trade/signals/price-for-size" data-src="monte docs · PriceForSize" data-quote="Walking through real book depth filters out tiny top-of-book noise orders that can distort Midpoint, showing what a fixed base clip actually costs to execute.">[PriceForSize]</a></sup>
+    <span class="sidenote" data-label="Why so many?">Each one is a different guess about what the "real" price is. None is right in general. Which ones actually predict the next price on <em>your</em> market is an empirical question, and that is what monte's Fit step answers with data. You'll do it yourself in a later lesson.</span></li>
+</ul>
+
+<div class="widget signal-lab" data-mode="book"></div>
+
+<p>Try these three things:</p>
+<ol>
+  <li>Drag the best-ask size down to about 100. Microprice jumps toward the ask; the midpoint doesn't move at all.</li>
+  <li>Drag the PriceForSize target up. The average moves away from the top of the book, because big trades eat into worse prices.</li>
+  <li>Push the target past what one side holds. The value turns <b>invalid</b>.</li>
+</ol>
+
+<div class="widget numeric" data-answer="1.0005" data-tolerance="0.00006"
+     data-explain="(0.999 × 1,000 + 1.001 × 3,000) / (3,000 + 1,000) = 4,002 / 4,000 = $1.0005. The heavy bid pushes the price up toward the thin ask."
+     data-hint="Cross-weight: multiply the bid price by the ask size, and the ask price by the bid size. Add them, then divide by the total size.">
+  <h4>Your turn</h4>
+  <p>Best bid <b>$0.999 × 3,000</b>, best ask <b>$1.001 × 1,000</b>. What is the Microprice? (The midpoint is $1.000.)</p>
+  <input type="number" step="any" placeholder="$"> <button>Check</button>
+</div>
+
+<h2>3. Blending venues into a fair value</h2>
+<p>A market maker on Kuru wants to know where the price is <em>about to</em> go on Kuru. Big venues like Coinbase and Binance often move first. So monte's usual fair value is a <span class="term">LinearCombination</span>: a weighted sum of Signals from several venues.<sup class="cite"><a href="https://www.monte.trade/signals/linear-combination" data-src="monte docs · LinearCombination" data-quote="Computes a weighted sum of child Signals: sum(weights[i] * signals[i]). Commonly used as the fair-value valuation Signal produced by a fitted linear model.">[LinearCombination]</a></sup></p>
+<p>Where do the weights come from? In this demo you set them by hand. In real use, the <strong>Fit</strong> step learns them from recorded data. That's the <code>valuation.json</code> file in the <a href="../reference/monte-pipeline.html">pipeline</a>.</p>
+
+<div class="widget signal-lab" data-mode="graph"></div>
+
+<h2>4. Validity: no fair value, no orders</h2>
+<p>Tick the "Binance feed disconnects" box above. The Binance Signal goes invalid, so the LinearCombination goes invalid, and the <span class="term">Quoter</span> stops quoting. This is deliberate. The docs put it bluntly: "Invalid means 'do not use': an Actor whose valuation is invalid places no orders."<sup class="cite"><a href="https://www.monte.trade/concepts/signals" data-src="monte docs · Signals" data-quote="Every Signal has a value and a validity flag. Invalid means &quot;do not use&quot;: an Actor whose valuation is invalid places no orders, and signal sampling writes a blank cell. Check is_valid, never the number.">[Signals]</a></sup></p>
+<div class="box core">
+  <p>Quoting off a half-blind fair value is exactly how you get picked off. monte's default when unsure is to <strong>step back</strong>, not to guess.</p>
+</div>
+
+<h2>5. See the real thing: the Signal Viewer</h2>
+<p>Everything above was a toy. The <strong>Signal Viewer</strong> is the real monte tool, replaying 2.4 seconds of a simulated strategy quoting MON/USDC on Kuru, using four other venues as inputs.<sup class="cite"><a href="https://www.monte.trade/demo/signal-viewer/" data-src="Signal Viewer demo" data-quote="This is Signal Viewer, a tool to inspect the core building blocks of monte — market data, signals, and strategy actions — working together. This run is a 2.4s replay of a simulated KURU2.MONUSDC market-making strategy quoting around a valuation built as a LinearCombination of other signals.">[demo]</a></sup> It runs in your browser, with nothing to install.</p>
+
+<div class="demo-card">
+  <p>Open it in a new tab and keep this lesson beside it. The steps below are your tour.</p>
+  <a class="primary" href="https://www.monte.trade/demo/signal-viewer/" target="_blank" rel="noopener">Open Signal Viewer ↗</a>
+</div>
+
+<ol class="stepper keys">
+  <li><b>Find the five books</b><span class="why">Kuru on the left; Coinbase, Binance and Bybit beside it.</span>
+    <p>The strategy trades only <code>KURU2.MONUSDC</code>. The others are pure inputs. That's the "blend venues" idea from section 3, for real.</p></li>
+  <li><b>Open the fair value</b><span class="why">Bottom right, the Signals panel.</span>
+    <p>The top row is a <code>LinearCombination</code>. Its children (<code>s0</code>, <code>s1</code>…) include a Coinbase Midpoint and some <code>PriceForNotional</code> rows, which are PriceForSize measured in dollars. Click a row with <b>+</b> to see what it's built from.</p></li>
+  <li><b>Step through time</b><span class="why">Press <kbd>→</kbd> a few times.</span>
+    <p>Each press moves one packet (one batch of market updates). <b>Blue-highlighted rows</b> are the Signals that recalculated<sup class="cite"><a href="https://www.monte.trade/core-workflow/signal-viewer" data-src="monte docs · Signal Viewer" data-quote="Rows highlight when the end-of-packet notification list says the Signal changed.">[docs]</a></sup>, just like the boxes in the graph widget above.</p></li>
+  <li><b>Read the timeline</b><span class="why">Top right.</span>
+    <p>Lines show Kuru's best bid, best ask, and the valuation. Triangles are new orders, squares are cancels. Notice how much more often the valuation line moves than Kuru's own bid and ask. That's the strategy reacting to the other venues.</p></li>
+</ol>
+
+<div class="box ask">
+  <p>The viewer is dense on first look, and that's normal. Screenshot whatever confuses you and ask your AI assistant "what am I looking at here?"</p>
+</div>
+
+<div class="quiz" data-title="Check your understanding">
+  <div class="q" data-explain="Microprice cross-weights by size. A thin ask is likely to be consumed, so the expected next price sits closer to it.">
+    <p class="prompt">Best bid has 5,000 resting, best ask only 50. Microprice will sit…</p>
+    <button class="opt">right on the midpoint price</button>
+    <button class="opt">closer to the best bid</button>
+    <button class="opt" data-correct>closer to the best ask</button>
+  </div>
+  <div class="q" data-explain="PriceForSize walks the book for a target size, so tiny top-of-book orders barely move it.">
+    <p class="prompt">Why use PriceForSize instead of Midpoint?</p>
+    <button class="opt" data-correct>It ignores tiny noise orders on top</button>
+    <button class="opt">It only updates once every single minute</button>
+    <button class="opt">It needs no live order book data</button>
+  </div>
+  <div class="q" data-explain="Validity propagates: one invalid input makes the LinearCombination invalid, and an Actor with invalid fair value places no orders.">
+    <p class="prompt">One input to your LinearCombination fair value goes invalid. The Quoter…</p>
+    <button class="opt">keeps quoting using the other inputs</button>
+    <button class="opt" data-correct>stops placing orders until it recovers</button>
+    <button class="opt">quotes at the last valid price</button>
+  </div>
+  <div class="q" data-explain="Signals are hand-built; the Fit step learns the weights from recorded data and writes them to valuation.json.">
+    <p class="prompt">In real use, where do LinearCombination weights come from?</p>
+    <button class="opt">They're fixed defaults built inside monte itself</button>
+    <button class="opt">Each exchange publishes them every single day</button>
+    <button class="opt" data-correct>The Fit step learns them from data</button>
+  </div>
+</div>
+
+<div class="box devrel">
+  <p>Explain it forward: describe Microprice to a friend using a queue at a coffee shop, without saying "weighted". Then try it on your AI assistant and ask where the analogy breaks.</p>
+</div>
+
+<div class="box source">
+  <p>Read the <a href="https://www.monte.trade/concepts/signals" target="_blank" rel="noopener">Signals concept page</a> (just the "Key rules" list, 2 min), then the one-screen pages for <a href="https://www.monte.trade/signals/microprice" target="_blank" rel="noopener">Microprice</a> and <a href="https://www.monte.trade/signals/price-for-size" target="_blank" rel="noopener">PriceForSize</a>. Skip the code blocks; they'll make sense later.</p>
+</div>
+
+<div class="box ask">
+  <p>Questions worth asking your AI assistant: "What other Signals does monte ship?" or "Why would a perp on Binance lead spot on Kuru?"</p>
+</div>
+
+<footer class="nav">
+  <a href="0001-the-market-makers-problem.html">← Lesson 1</a>
+  <button class="complete-btn">Mark lesson complete</button>
+  <a href="0003-how-a-quoter-behaves.html">Next: how a Quoter behaves →</a>
+</footer>
+</body>
+</html>

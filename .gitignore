@@ -1,0 +1,9 @@
+# Allowlist: only the public course site is tracked.
+# MISSION.md, NOTES.md, RESOURCES.md, learning-records/, drafts/, .claude/ stay private.
+/*
+!/.gitignore
+!/.nojekyll
+!/index.html
+!/lessons/
+!/assets/
+!/reference/

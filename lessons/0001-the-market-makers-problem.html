@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1 · The market maker's problem — Learn monte</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/glossary-data.js"></script>
+<script src="../assets/course.js"></script>
+<script src="../assets/quiz.js"></script>
+<script src="../assets/stale-quote.js"></script>
+</head>
+<body data-lesson="0001">
+<header class="course"><a href="../index.html">← Learn monte</a><span>Lesson 1 · ~15 min</span><a href="../reference/monte-pipeline.html">Pipeline cheat sheet</a></header>
+
+<h1>The market maker's problem</h1>
+<p class="subtitle">Why monte exists, in one interactive picture.</p>
+
+<div class="box goal">
+  <p>By the end you can explain monte in one sentence and name the problem it solves: getting picked off by stale quotes. You'll also calculate a spread in basis points yourself.</p>
+</div>
+
+<p style="font-family:var(--font-sans);font-size:.8rem;color:var(--muted)">Tip: hover or tap any <span class="term" data-term="term-demo">dotted term</span> for its meaning, and any <sup class="cite"><a href="https://monte.trade/trading-primer" data-src="Citations" data-quote="Every claim links to its source. Hover to preview the exact passage, click to open it.">[source]</a></sup> for a preview of the source.</p>
+
+<h2>1. What monte is, in one sentence</h2>
+<p><span class="term">monte</span> is an open-source framework for <strong>building, testing and running <span class="term" data-term="market-maker">market-making</span> bots</strong>. These bots trade on <span class="term" data-term="cex">centralized exchanges</span> (Binance, Coinbase…) and on on-chain order books (Kuru on Monad, Hyperliquid…).<sup class="cite"><a href="https://github.com/monad-xyz/monte" data-src="monte README" data-quote="An open-source Rust and Python framework for recording market data, researching microstructure signals, running queue-accurate simulations, and operating live algorithmic market-making strategies across centralized exchanges and on-chain order books.">[README]</a></sup> To see why anyone needs it, you first need three ideas: an order book, market making, and adverse selection.</p>
+
+<h2>2. The order book</h2>
+<p>An <span class="term">order book</span> for a market like <code>MON/USDC</code> is two waiting lines.<sup class="cite"><a href="https://monte.trade/trading-primer" data-src="Trading Primer §1" data-quote="An order book (specifically a CLOB, or Central Limit Order Book) is two sorted priority queues for a single market.">[Primer §1]</a></sup> <span class="term">Asks</span> are people waiting to <em>sell</em>, cheapest first. <span class="term">Bids</span> are people waiting to <em>buy</em>, highest first.</p>
+
+<div class="book">
+  <div class="row ask"><span>ask</span><span>1.003 × 4,000</span></div>
+  <div class="row ask"><span>ask</span><span>1.002 × 2,500</span></div>
+  <div class="row ask"><span><b>best ask</b></span><span>1.001 × 1,000</span></div>
+  <div class="mid">spread $0.002 · midpoint $1.000</div>
+  <div class="row bid"><span><b>best bid</b></span><span>0.999 × 1,500</span></div>
+  <div class="row bid"><span>bid</span><span>0.998 × 3,000</span></div>
+  <div class="row bid"><span>bid</span><span>0.997 × 5,000</span></div>
+</div>
+
+<ul>
+  <li><span class="term">Spread</span> = <span class="term" data-term="bbo">best ask</span> − best bid = $0.002.</li>
+  <li><span class="term">Midpoint</span> = (best bid + best ask) / 2 = $1.000.</li>
+  <li>Traders measure small differences in <span class="term">basis points</span> (bps). 1 bps = 0.01%, so $0.002 / $1.000 = 0.2% = <strong>20 bps</strong>.
+    <span class="sidenote" data-label="Why bps?">Percentages get awkward at this scale: "0.05%" is easy to misread as 5%. "5 bps" isn't. Market makers work in fractions of a percent all day, so bps is the default unit everywhere in monte's configs, e.g. <code>baseline_edge_bps=3.0</code>.</span></li>
+</ul>
+
+<div class="widget numeric" data-answer="50" data-tolerance="0.5"
+     data-explain="$0.01 / $2.00 = 0.005 = 0.5% = 50 bps."
+     data-hint="Divide the spread by the midpoint, then multiply by 10,000.">
+  <h4>Your turn</h4>
+  <p>Best bid $1.995, best ask $2.005. Midpoint is $2.00. How many bps is the spread?</p>
+  <input type="number" step="any" placeholder="bps"> <button>Check</button>
+</div>
+
+<h2>3. Market making</h2>
+<p>A <span class="term">market maker</span> keeps posting both a bid and an ask around what it thinks the asset is truly worth, its <span class="term">fair value</span>.<sup class="cite"><a href="https://monte.trade/trading-primer" data-src="Trading Primer §3" data-quote="A market maker continuously posts both a bid (to buy) and an ask (to sell) around what it thinks the asset is truly worth (fair value).">[Primer §3]</a></sup> If fair value is $1.0000 and you want 5 bps of <span class="term">edge</span> per side, you bid $0.9995 and ask $1.0005. When one person buys from you and another sells to you, you're back to holding nothing and you've earned the 10 bps gap.</p>
+<p>Orders that sit and wait on the book are <span class="term">maker</span> orders. Orders that hit someone else's resting order immediately are <span class="term">taker</span> orders. Makers usually pay lower fees, which is why such tiny edges can still be profitable.<sup class="cite"><a href="https://monte.trade/trading-primer" data-src="Trading Primer §3" data-quote="Makers typically pay much lower fees than takers — and sometimes earn rebates — which is why passive market making can monetize small edges that would not clear a taker fee plus the spread.">[Primer §3]</a></sup>
+<span class="sidenote" data-label="Why does anyone pay this?">Someone who wants to buy <em>right now</em> pays the spread for the convenience of not waiting. The market maker is selling immediacy. That's also why exchanges reward makers: without them, books would be empty.</span></p>
+
+<h2>4. The catch: adverse selection</h2>
+<p>If it were that easy, everyone would do it.<sup class="cite"><a href="https://monte.trade/trading-primer" data-src="Trading Primer §4" data-quote="Why isn't market making trivially profitable? Adverse selection.">[Primer §4]</a></sup> The problem is that prices move <em>somewhere else first</em>. MON trades on many <span class="term">venues</span>. When the price jumps on Binance, your quote on Kuru is suddenly a <span class="term">stale quote</span>. Fast traders buy your too-cheap ask before you can react. This is called <span class="term">adverse selection</span>: the trades you get are disproportionately the ones that lose you money.
+<span class="sidenote" data-label="Why not just be faster?">Speed helps, but on-chain you can't out-run the chain: an order on Monad lands when a block does. monte's quickstart simulates a 400 ms order latency to match Monad's block cadence. Seeing the move coming beats reacting to it.</span></p>
+
+<p><strong>Try it.</strong> First drag the "move" slider past your edge in both directions. Then tick the fair-value-signal box and drag it again.</p>
+
+<div class="widget stale-quote" data-fair="1.0000" data-qty="10000" data-show-reprice="1"></div>
+
+<p>Two things to notice. Widening your edge protects you, but in a real market wide quotes rarely get filled, so you earn nothing. The real fix is the checkbox: a <strong>better estimate of fair value</strong>, built by watching the other venues, so you reprice <em>before</em> you get picked off.</p>
+
+<h2>5. So that's what monte is for</h2>
+<p>monte's whole pipeline exists to build and trust that better fair value.<sup class="cite"><a href="https://monte.trade/quant-workflow" data-src="Quant Workflow" data-quote="Research, replay, recording, and live trading share one market-data and Signal path, so a Signal that works in signal sampling is the same Signal a live Actor reads.">[Quant Workflow]</a></sup></p>
+
+<ol class="stepper">
+  <li><b>Record</b><p>Save every order-book update and trade from many venues.</p><span class="out">market-data files</span></li>
+  <li class="engine"><b>Signals</b><p>Replay that history and turn it into numbers, like "Binance midpoint right now".</p><span class="out">a table of samples</span></li>
+  <li><b>Fit</b><p>Learn which signals predict the price a few seconds ahead. This is your fair value.</p><span class="out">valuation.json</span></li>
+  <li class="engine"><b>Simulate</b><p>Run a bot that quotes around that fair value over history it hasn't seen. Would it have made money?</p><span class="out">PnL, fills, inventory</span></li>
+  <li class="engine"><b>Live</b><p>Run the exact same bot config against real markets.</p><span class="out">real orders</span></li>
+</ol>
+<p class="stepper-legend"><span class="dot"></span>Run by the same Rust engine, so what you test is what trades</p>
+
+<p>The filled steps are monte's main selling point, <span class="term">one code path</span>: the <span class="term">signal</span> you tested in simulation is computed by exactly the same engine the live bot uses. Step 3 is the one step outside it. Python does the fitting there, but it hands the engine a config file, not new code.<sup class="cite"><a href="https://github.com/monad-xyz/monte" data-src="monte README" data-quote="One code path from tick replay to live trading: signal sampling, strategy simulation, shadow live, and live execution all run the same Rust packet loop.">[README]</a></sup> Research tools often break here: the backtest looks great, but the live code differs subtly.</p>
+
+<h2>6. Check yourself</h2>
+<div class="quiz">
+  <div class="q" data-explain="Stale quotes get bought or sold by faster, better-informed traders the moment prices move elsewhere.">
+    <p class="prompt">What mainly stops market making from being easy money?</p>
+    <button class="opt">Exchanges charge very high fees to makers</button>
+    <button class="opt" data-correct>Stale quotes get picked off by traders</button>
+    <button class="opt">Order books only have one price level</button>
+  </div>
+  <div class="q" data-explain="A fair value built from other venues' prices lets you reprice before the move reaches your venue.">
+    <p class="prompt">What does monte help you build to fight that?</p>
+    <button class="opt" data-correct>A better estimate of fair value</button>
+    <button class="opt">A faster connection to one exchange</button>
+    <button class="opt">A wider spread on every quote</button>
+  </div>
+  <div class="q" data-explain="Asks are sellers; the best ask is the lowest price anyone is willing to sell at.">
+    <p class="prompt">The best ask is…</p>
+    <button class="opt">the highest price someone will pay</button>
+    <button class="opt">the average of all resting orders</button>
+    <button class="opt" data-correct>the lowest price someone will sell</button>
+  </div>
+  <div class="q" data-explain="The same Rust engine runs sampling, simulation and live trading, so tested behaviour equals live behaviour.">
+    <p class="prompt">Why does "one code path from replay to live" matter?</p>
+    <button class="opt">It makes the bot run much faster</button>
+    <button class="opt">It removes the need for any data</button>
+    <button class="opt" data-correct>Simulation results carry over to live trading</button>
+  </div>
+  <p class="score"></p>
+</div>
+
+<div class="box devrel">
+  <p>Without looking back, write a 3-sentence pitch: <em>what monte is, what problem market makers have, and how monte's pipeline addresses it.</em> Then paste it to your AI assistant (or post it in the <a href="https://t.me/monte_users" target="_blank" rel="noopener">monte Telegram</a>) and ask for a critique from the point of view of a sceptical trader.</p>
+</div>
+
+<div class="box source">
+  <p>Read the <a href="https://monte.trade/trading-primer" target="_blank" rel="noopener">Trading &amp; Market-Making Primer</a> (5 min), written by the monte authors. Sections 1–4 cover this lesson. Sections 5–7 preview what comes next.</p>
+</div>
+
+<div class="box ask">
+  <p>Anything fuzzy? Ask your AI assistant, e.g. "why can't the market maker just be faster?" or "what's the difference between Kuru and Binance?" Questions are the point.</p>
+</div>
+
+<footer class="nav">
+  <a href="../index.html">← All lessons</a>
+  <button class="complete-btn">Mark lesson complete</button>
+  <a href="0002-signals-and-fair-value.html">Next: how monte sees a market →</a>
+</footer>
+</body>
+</html>

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The monte pipeline — Learn monte</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/glossary-data.js"></script>
+<script src="../assets/course.js"></script>
+</head>
+<body class="reference">
+<header class="course"><a href="../index.html">← Learn monte</a><span>Reference · Pipeline</span><a href="glossary.html">Glossary</a></header>
+<h1>The monte pipeline</h1>
+<p class="subtitle">The whole research-to-trading loop on one page. Source: <a href="https://monte.trade/quant-workflow">Quant Workflow</a>.</p>
+
+<div class="box goal core">
+  <p><span class="term" data-term="market-maker">Market makers</span> lose money to <span class="term">stale quotes</span> (<span class="term">adverse selection</span>). monte builds a better <span class="term">fair value</span> from many venues and proves it in simulation before going live.</p>
+</div>
+
+<ol class="stepper">
+  <li><b>Record</b><span class="why">You can't research what you didn't save.</span>
+    <p>Save every order-book update and trade from many venues.</p>
+    <span class="tool"><code>recorders</code><span class="out">Avro segments (15-min files)</span></span></li>
+  <li class="engine"><b>Signals</b><span class="why">Compress a huge order book into one meaningful number.</span>
+    <p>Replay history and compute numbers like "Binance midpoint right now".</p>
+    <span class="tool"><code>signal_sampling</code><span class="out">samples.csv</span></span></li>
+  <li><b>Fit</b><span class="why">Learn which signals predict the near-future price.</span>
+    <p>The fitted combination of signals is your fair value.</p>
+    <span class="tool"><code>Python fit</code><span class="out">valuation.json</span></span></li>
+  <li class="engine"><b>Simulate</b><span class="why">Find out if it makes money before risking any.</span>
+    <p>Quote around that fair value over history the fit never saw.</p>
+    <span class="tool"><code>strategy_simulation</code><span class="out">PnL, fills, inventory</span></span></li>
+  <li class="engine"><b>Live</b><span class="why">Trade for real, with the code you already tested.</span>
+    <p>Shadow-live first (no real orders), then live. Watch it in LiveViewer.</p>
+    <span class="tool"><code>monte_bot</code><span class="out">real orders</span></span></li>
+</ol>
+<p class="stepper-legend"><span class="dot"></span>Run by the same Rust engine, so what you test is what trades</p>
+</body>
+</html>
