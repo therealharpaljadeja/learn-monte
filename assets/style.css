@@ -401,3 +401,40 @@ label.did.on { border-style: solid; border-color: var(--bid); background: color-
 .fa-quality { margin-top: 0.9rem; }
 .fa-slide { margin: 0.9rem 0 0.2rem; }
 .cmd.wrap pre { white-space: pre-wrap; word-break: break-all; }
+
+/* ── Skew book: stepper + animated order book (lesson 3) ─── */
+.widget.skew-book { display: grid; grid-template-columns: minmax(0, 1fr) 17rem; gap: 1.2rem; align-items: start; }
+.skew-book .stepper { margin: 0.2rem 0 0; }
+.skew-book .stepper li { cursor: pointer; opacity: 0.5; transition: opacity 0.25s; border-radius: var(--radius); outline-offset: 4px; }
+.skew-book .stepper li.past { opacity: 0.7; }
+.skew-book .stepper li.on, .skew-book .stepper li:hover, .skew-book .stepper li:focus-visible { opacity: 1; }
+.skew-book .stepper li.on::before { background: var(--brand); color: #fff; border-color: var(--brand); box-shadow: 0 0 0 4px var(--brand-soft); }
+.sb-book { position: sticky; top: 1rem; }
+.sb-ladder { position: relative; height: 19rem; border: 1px solid var(--rule-soft); border-radius: var(--radius); background: var(--page); overflow: hidden; font-family: var(--font-mono); }
+.sb-row { position: absolute; left: 0; right: 0; height: 0; display: flex; align-items: center; font-size: 0.64rem; color: var(--grey-500); }
+.sb-row span { width: 3.4rem; padding-left: 0.4rem; transform: translateY(-50%); }
+.sb-row i { position: absolute; right: 0; height: 0.55rem; transform: translateY(-50%); opacity: 0.16; border-radius: 2px 0 0 2px; }
+.sb-row.ask i { background: var(--ask); } .sb-row.bid i { background: var(--bid); }
+.sb-fair { position: absolute; left: 0; right: 0; border-top: 1.5px dashed var(--brand); }
+.sb-fair span { position: absolute; right: 0.4rem; top: -0.75rem; font: 600 0.6rem var(--font-sans); color: var(--brand-ink); background: var(--page); padding: 0 0.25rem; }
+.sb-gap { position: absolute; left: 3.75rem; width: 3px; border-radius: 2px; transition: top 0.6s ease, height 0.6s ease, opacity 0.3s; }
+.sb-gap.ask { background: var(--ask); } .sb-gap.bid { background: var(--bid); }
+.sb-gap.off { opacity: 0; }
+.sb-q { position: absolute; left: 4.3rem; right: 0.35rem; white-space: nowrap; transform: translateY(-50%); display: flex; align-items: baseline; gap: 0.4rem; padding: 0.22rem 0.45rem; border-radius: var(--radius); font-size: 0.7rem; color: #fff; transition: top 0.6s ease, opacity 0.3s, background 0.3s; box-shadow: 0 1px 6px #0003; }
+.sb-q.ask { background: var(--ask); } .sb-q.bid { background: var(--bid); }
+.sb-q b { font: 700 0.56rem var(--font-sans); letter-spacing: 0.06em; }
+.sb-q em { margin-left: auto; font-style: normal; opacity: 0.9; }
+.sb-q.off { background: var(--grey-600); opacity: 0.55; text-decoration: line-through; }
+.sb-q.off em { text-decoration: none; }
+.sb-pos { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-top: 0.55rem; font-size: 0.74rem; color: var(--ink-2); }
+.sb-pos .blocks { display: flex; gap: 3px; }
+.sb-pos .blocks i { width: 0.7rem; height: 0.7rem; border-radius: 2px; border: 1px solid var(--rule); transition: background 0.3s; }
+.sb-pos .blocks i.on { background: var(--bid); border-color: var(--bid); }
+.sb-nav { display: flex; justify-content: space-between; align-items: center; margin-top: 0.6rem; }
+.widget .sb-nav button { padding: 0.3rem 0.7rem; }
+.sb-nav .count { font-size: 0.72rem; color: var(--grey-500); }
+@media (max-width: 640px) {
+  .widget.skew-book { grid-template-columns: minmax(0, 1fr); }
+  .sb-book { min-width: 0; order: -1; top: 0; z-index: 2; background: var(--surface); padding: 0.4rem 0; }
+  .sb-ladder { height: 14rem; }
+}

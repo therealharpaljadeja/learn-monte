@@ -9,6 +9,7 @@
 <script src="../assets/course.js"></script>
 <script src="../assets/quiz.js"></script>
 <script src="../assets/quoter-sim.js"></script>
+<script src="../assets/skew-book.js"></script>
 </head>
 <body data-lesson="0003">
 <header class="course"><a href="../index.html">← Learn monte</a><span>Lesson 3 · ~15 min</span><a href="../reference/monte-pipeline.html">Pipeline cheat sheet</a></header>
@@ -51,16 +52,20 @@
 <h2>3. The new problem: inventory</h2>
 <p>Lesson 1 assumed that one person buys from you and another sells to you, so you end flat. Real flow is lumpier. Three sellers in a row hit your bid, and suddenly you hold 3,000 MON you didn't plan to own. That holding is your <span class="term">position</span> (here, <em>long</em>). If MON's price drops now, you lose money on all of it.</p>
 <p>A sensible human would react by thinking "I have too much MON. I'll buy less eagerly and sell more eagerly." That's <span class="term">inventory skew</span>, and the Quoter does it automatically:<sup class="cite"><a href="https://www.monte.trade/concepts/actors/" data-src="monte docs · Actors" data-quote="Position skews edge back toward flat: the side that would grow the position widens, the side that would shrink it tightens.">[Actors]</a></sup></p>
+<div class="widget skew-book" data-fair="1" data-edge="5" data-entry="0.5" data-exit="0.5" data-max="4" data-qty="1000">
 <ol class="stepper">
-  <li><b>Entry side widens</b><span class="why">The side that would grow your position.</span>
-    <p>When long, the bid moves further below fair value. How far is set by <code>prop_skew_entry</code>.</p></li>
-  <li><b>Exit side tightens</b><span class="why">The side that would shrink your position.</span>
-    <p>When long, the ask moves closer to fair value, which makes selling more likely. How far is set by <code>prop_skew_exit</code>.</p></li>
-  <li><b>Skew grows with size</b><span class="why">Measured in <span class="term">iterations</span>: position ÷ order size.</span>
-    <p>Holding 1 order's worth barely skews. Holding near the limit skews fully.</p></li>
-  <li><b>At the limit, the entry side stops</b><span class="why"><code>iterations_max</code> is a hard cap.</span>
-    <p>Long <code>iterations_max</code> orders' worth? No more bids at all. Only the ask stays.<sup class="cite"><a href="https://www.monte.trade/concepts/actors/" data-src="monte docs · Actors" data-quote="Long iterations_max or more: no bids or buys. A Quoter cancels any existing bid but may still quote the ask, with the full exit skew.">[Actors]</a></sup></p></li>
+  <li data-pos="0" data-skew="none"><b>Start flat</b><span class="why">No position, no skew.</span>
+    <p>Both quotes sit the same distance from fair value: <code>baseline_edge_bps</code>, 5 bps here. Click a step, or use Next.</p></li>
+  <li data-pos="2" data-skew="entry"><b>Entry side widens</b><span class="why">The side that would grow your position.</span>
+    <p>You're now long 2,000 MON. The bid moves further below fair value, so you buy less eagerly. How far is set by <code>prop_skew_entry</code>.</p></li>
+  <li data-pos="2" data-skew="both"><b>Exit side tightens</b><span class="why">The side that would shrink your position.</span>
+    <p>The ask moves closer to fair value, which makes selling more likely. How far is set by <code>prop_skew_exit</code>.</p></li>
+  <li data-sweep="0,3" data-skew="both"><b>Skew grows with size</b><span class="why">Measured in <span class="term">iterations</span>: position ÷ order size.</span>
+    <p>Watch the position build one order at a time. Holding 1 order's worth barely skews. Holding near the limit skews fully.</p></li>
+  <li data-pos="4" data-skew="both"><b>At the limit, the entry side stops</b><span class="why"><code>iterations_max</code> is a hard cap.</span>
+    <p>Long <code>iterations_max</code> orders' worth (4 here)? No more bids at all. Only the ask stays.<sup class="cite"><a href="https://www.monte.trade/concepts/actors/" data-src="monte docs · Actors" data-quote="Long iterations_max or more: no bids or buys. A Quoter cancels any existing bid but may still quote the ask, with the full exit skew.">[Actors]</a></sup></p></li>
 </ol>
+</div>
 <p>As a formula, for each side: <code>side edge = baseline_edge_bps × (1 + skew)</code>. Skew is <code>+prop_skew_entry × p</code> on the entry side and <code>−prop_skew_exit × p</code> on the exit side. <code>p</code> runs from 0 (flat) to 1 (full).<sup class="cite"><a href="https://www.monte.trade/concepts/actors/" data-src="monte docs · Actors" data-quote="bid_edge_bps = baseline_edge_bps * (1 + skew_bid + skew_global_bid)">[formula]</a></sup>
 <span class="sidenote" data-label="Simplified">The real Quoter has one more knob, <code>iterations_widen</code>, for where skew reaches full strength. It can be lower than <code>iterations_max</code>. The simulator sets the two equal, which the docs describe as "skews and stops".</span></p>
 
