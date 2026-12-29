@@ -160,7 +160,7 @@ sup.cite a:hover, sup.cite a:focus { background: var(--brand-soft); outline: non
 .box { border: 1px solid var(--brand-line); background: var(--brand-soft); padding: 0.9rem 1.1rem; margin: 1.6rem 0; border-radius: calc(var(--radius) * 1.5); }
 .box::before { display: block; font-family: var(--font-sans); font-size: 0.66rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--brand-ink); margin-bottom: 0.3rem; font-weight: 600; }
 .box.goal::before { content: "Today's win"; }
-.box.devrel::before { content: "Explain it forward"; }
+.box.reflect::before { content: "Reflect"; }
 .box.ask::before { content: "Stuck?"; }
 .box.source::before { content: "Primary source"; }
 .box.ask, .box.source { background: var(--surface-sub); border-color: var(--rule-soft); }
